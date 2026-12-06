@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 
+from fleasion.cache import asset_import
 from fleasion.cache.cache_manager import CacheManager
 from fleasion.cache.cache_viewer import CacheViewerTab
 from fleasion.config.manager import ConfigManager, SettingsLoadError
@@ -42,35 +43,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
 log = logging.getLogger(__name__)
-
-# File extension -> Roblox asset type id. Unlisted extensions fall back to the
-# generic type and let the cache manager's payload sniffing reclassify image,
-# mesh, audio and JSON data automatically
-_EXTENSION_TYPES: dict[str, int] = {
-    '.png': 1,
-    '.jpg': 1,
-    '.jpeg': 1,
-    '.webp': 1,
-    '.ktx': 1,
-    '.ktx2': 1,
-    '.tga': 1,
-    '.ogg': 3,
-    '.mp3': 3,
-    '.wav': 3,
-    '.flac': 3,
-    '.mesh': 4,
-    '.rbxm': 10,
-    '.rbxmx': 10,
-    '.model': 10,
-}
-_GENERIC_ASSET_TYPE = 0
-
-# Dialog filter listing every payload the inspector can import
-_IMPORT_FILTER = (
-    'Roblox assets (*.mesh *.rbxm *.rbxmx *.model '
-    '*.png *.jpg *.jpeg *.webp *.ktx *.ktx2 *.tga '
-    '*.ogg *.mp3 *.wav *.flac);;All files (*)'
-)
 
 
 class AssetInspectorWindow(QMainWindow):
@@ -96,8 +68,6 @@ class AssetInspectorWindow(QMainWindow):
         self._cache_manager = cache_manager_factory(
             config_manager=config_manager, cache_dir=cache_dir
         )
-
-        self._used_asset_ids: set[str] = set()
 
         self.setWindowTitle(tr('inspector.window_title'))
         if icon_path := get_icon_path():
@@ -150,7 +120,7 @@ class AssetInspectorWindow(QMainWindow):
             self,
             tr('inspector.open_files'),
             '',
-            _IMPORT_FILTER,
+            asset_import.IMPORT_NAME_FILTER,
         )
         if paths:
             self.import_paths(paths)
@@ -161,63 +131,20 @@ class AssetInspectorWindow(QMainWindow):
         Directories are scanned recursively. Returns the number of files that
         were imported successfully.
         """
-        files: list[Path] = []
-        for raw in paths:
-            path = Path(raw).expanduser()
-            if path.is_dir():
-                files.extend(sorted(p for p in path.rglob('*') if p.is_file()))
-            elif path.is_file():
-                files.append(path)
-            else:
-                log.warning('Skipping missing path: %s', path)
-
-        imported = 0
-        failures: list[str] = []
-        for file_path in files:
-            if self._import_one(file_path):
-                imported += 1
-            else:
-                failures.append(file_path.name)
-
-        if imported:
+        result = asset_import.import_paths(
+            self._cache_manager, [Path(raw).expanduser() for raw in paths]
+        )
+        if result.imported:
             self._tab.reload_assets()
-        log_buffer.log('Inspector', f'Imported {imported}/{len(files)} file(s)')
+        log_buffer.log('Inspector', f'Imported {result.imported} file(s)')
 
-        if failures and not imported:
+        if result.failures and not result.imported:
             QMessageBox.warning(
                 self,
                 tr('inspector.import_failed_title'),
-                tr('inspector.import_failed_body', names=', '.join(failures[:10])),
+                tr('inspector.import_failed_body', names=', '.join(result.failures[:10])),
             )
-        return imported
-
-    def _import_one(self, file_path: Path) -> bool:
-        try:
-            data = file_path.read_bytes()
-        except OSError as exc:
-            log.warning('Could not read %s: %s', file_path, exc)
-            return False
-        if not data:
-            return False
-
-        asset_type = _EXTENSION_TYPES.get(file_path.suffix.lower(), _GENERIC_ASSET_TYPE)
-        asset_id = self._unique_asset_id(file_path.stem or 'asset')
-        return self._cache_manager.store_asset(
-            asset_id,
-            asset_type,
-            data,
-            url=file_path.as_uri(),
-            metadata={'source_name': file_path.name},
-        )
-
-    def _unique_asset_id(self, stem: str) -> str:
-        candidate = stem
-        suffix = 1
-        while candidate in self._used_asset_ids:
-            candidate = f'{stem}_{suffix}'
-            suffix += 1
-        self._used_asset_ids.add(candidate)
-        return candidate
+        return result.imported
 
     def closeEvent(self, event: QCloseEvent) -> None:  # ruff: ignore[invalid-function-name] - Qt override
         with contextlib.suppress(Exception):

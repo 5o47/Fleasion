@@ -1,9 +1,11 @@
 > [!IMPORTANT]
-> Roblox has patched Fleasion and it currently does not work. There is **no ETA** for a fix.
->
-> The **offline Asset Inspector** does not need Roblox or the proxy. Run
-> `fleasion --inspect` to parse, preview and export Roblox asset files you
-> already have. See [docs/restoration-2026-12.md](docs/restoration-2026-12.md).
+> Roblox has patched Fleasion, so **live asset replacement does not work**.
+> The rest of the application still runs: the dashboard, Cache Viewer, asset
+> preview/convert/export, configuration and profiles. In the Cache Viewer you
+> can **Load Asset** by ID (Roblox's public API) or **Import Files** you already
+> have, then preview and export them. A per-module status audit is in
+> [docs/restoration-2026-12.md](docs/restoration-2026-12.md). A proxy-free
+> `fleasion --inspect` inspector is also available as an extra.
 
 > [!CAUTION]
 > Official Fleasion downloads are published only on this repository's [Releases](https://github.com/fleasion/Fleasion/releases) page. The official website is [fleasion.github.io](https://fleasion.github.io/), and the official community is our [Discord server](https://discord.gg/hXyhKehEZF).

@@ -109,7 +109,7 @@ lazy from fleasion.utils.r15_to_r6 import (
     sanitize_xml,
 )
 
-from . import asset_type_filter as _asset_type_filter, mesh_processing
+from . import asset_import, asset_type_filter as _asset_type_filter, mesh_processing
 from .asset_type_filter import CategoryFilterPopup
 from .audio_player import AudioPlayerWidget
 from .cache_json_viewer import CacheJsonViewer
@@ -2350,6 +2350,10 @@ class CacheViewerTab(QWidget):
         load_asset_btn = QPushButton(tr('ui.cache.cache_viewer.load_asset'))
         load_asset_btn.clicked.connect(self._show_load_asset_dialog)
         actions_layout.addWidget(load_asset_btn)
+
+        import_files_btn = QPushButton(tr('ui.cache.cache_viewer.import_files'))
+        import_files_btn.clicked.connect(self._prompt_import_local_files)
+        actions_layout.addWidget(import_files_btn)
 
         open_cache_btn = QPushButton(tr('ui.cache.cache_viewer.open_cache_folder'))
         open_cache_btn.clicked.connect(lambda: open_folder(self.cache_manager.cache_dir))
@@ -6129,6 +6133,38 @@ class CacheViewerTab(QWidget):
         apply_btn.clicked.connect(_apply)
 
         dialog.exec()
+
+    def _prompt_import_local_files(self) -> None:
+        """Import local asset files for preview and export, without any proxy.
+
+        Reads files the user already has (mesh, texture, audio, animation,
+        model, font) and stores them through the cache manager so the existing
+        preview and export tooling can act on them. This performs no traffic
+        interception and no process-memory access.
+        """
+        paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            tr('ui.cache.cache_viewer.import_files'),
+            '',
+            asset_import.IMPORT_NAME_FILTER,
+        )
+        if not paths:
+            return
+
+        result = asset_import.import_paths(self.cache_manager, [Path(raw) for raw in paths])
+        if result.imported:
+            self._refresh_assets()
+        log_buffer.log('Cache Viewer', f'Imported {result.imported} local file(s)')
+
+        if result.failures and not result.imported:
+            QMessageBox.warning(
+                self,
+                tr('ui.cache.cache_viewer.import_failed_title'),
+                tr(
+                    'ui.cache.cache_viewer.import_failed_body',
+                    names=', '.join(result.failures[:10]),
+                ),
+            )
 
     def _show_load_asset_dialog(self) -> None:
         """Show a dialog for manually entering asset IDs to download from Roblox."""

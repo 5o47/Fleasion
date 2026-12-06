@@ -192,9 +192,26 @@ class CacheManager:
         80: 'CodeSnippet',
     }
 
-    def __init__(self, config_manager: _ExportConfig | None = None) -> None:
-        """Initialize cache manager."""
-        self.cache_dir = CONFIG_DIR / 'FleasionNT' / 'Cache'
+    def __init__(
+        self,
+        config_manager: _ExportConfig | None = None,
+        *,
+        cache_dir: Path | None = None,
+    ) -> None:
+        """Initialize cache manager.
+
+        Parameters
+        ----------
+        config_manager
+            Optional configuration provider used for export preferences.
+        cache_dir
+            Optional override for the on-disk cache directory. When omitted the
+            standard scraper cache under the Fleasion config directory is used.
+            The standalone asset inspector passes a session-local directory here
+            so importing local files for preview never touches the scraper cache.
+        """
+        base_cache_dir = cache_dir if cache_dir is not None else CONFIG_DIR / 'FleasionNT' / 'Cache'
+        self.cache_dir = base_cache_dir
         self.export_dir = CONFIG_DIR / 'FleasionNT' / 'Exports'
         self.index_file = self.cache_dir / 'index.json'
         self.config_manager = config_manager

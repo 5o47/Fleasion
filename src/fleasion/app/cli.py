@@ -33,6 +33,7 @@ class ApplicationArguments(argparse.Namespace):
     microprofile: bool
     install_linux_privileged_helper: bool
     linux_helper_promptless: bool
+    inspect: list[str] | None
 
 
 def parse_application_args(arguments: Sequence[str] | None = None) -> ApplicationArguments:
@@ -81,6 +82,16 @@ def parse_application_args(arguments: Sequence[str] | None = None) -> Applicatio
         '--linux-helper-promptless',
         action='store_true',
         help=('Allow active sudo/wheel users to run the Linux proxy helper without future prompts'),
+    )
+    parser.add_argument(
+        '--inspect',
+        nargs='*',
+        metavar='PATH',
+        default=None,
+        help=(
+            'Open the standalone asset inspector (no proxy) and import the given '
+            'files or directories for preview and export'
+        ),
     )
 
     parsed = ApplicationArguments()

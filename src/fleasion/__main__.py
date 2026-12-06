@@ -25,6 +25,16 @@ def main() -> None:
         run_linux_proxy_helper()
         return
 
+    if '--inspect' in sys.argv[1:]:
+        # The standalone asset inspector is proxy-free, so it is started here
+        # without importing the proxy-backed application core
+        from fleasion.app.inspector import run_asset_inspector
+
+        args = sys.argv[1:]
+        after = args[args.index('--inspect') + 1 :]
+        paths = [value for value in after if not value.startswith('-')]
+        sys.exit(run_asset_inspector(paths))
+
     try:
         # Load NumPy before PySide6 on Windows so its native DLLs initialize first
         if sys.platform == 'win32':

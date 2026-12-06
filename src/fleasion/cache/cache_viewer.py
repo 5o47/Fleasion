@@ -2377,6 +2377,15 @@ class CacheViewerTab(QWidget):
                 self._last_asset_count = total_assets
                 self._refresh_assets()
 
+    def reload_assets(self) -> None:
+        """Re-read the cache index and repopulate the table.
+
+        Public entry point used by the standalone asset inspector after it
+        imports local files into the cache manager, so newly added assets
+        appear without reaching into the tab's internals.
+        """
+        self._refresh_assets()
+
     def _refresh_assets(self) -> None:
         """Refresh the asset list using search worker for all searches."""
         if self._shutting_down:
